@@ -45,6 +45,7 @@ pub fn run() {
             chat::send_chat,
             chat::cancel_chat,
             chat::chat_key,
+            chat::chat_key_saved,
             chat::chat_summary,
             core::behavior::behavior,
             core::focus::focus_action,

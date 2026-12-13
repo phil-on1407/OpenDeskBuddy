@@ -116,37 +116,123 @@ fn settings_only(w: &WebviewWindow) -> Result<(), String> {
         Err("Settings only".into())
     }
 }
+pub fn check_pair(model: &Selection) -> Result<(), String> {
+    let p = model.provider.as_str();
+    if matches!(
+        p,
+        "openai" | "anthropic" | "deepseek" | "gemini" | "mistral" | "xai"
+    ) {
+        let name = model.model.to_lowercase();
+        for (prefix, owner) in [
+            ("deepseek-", "deepseek"),
+            ("gpt-", "openai"),
+            ("claude-", "anthropic"),
+            ("gemini-", "gemini"),
+            ("mistral-", "mistral"),
+            ("grok-", "xai"),
+        ] {
+            if name.starts_with(prefix) && owner != p {
+                return Err(format!("Model belongs to {owner}"));
+            }
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn chat_key_saved(
+    window: WebviewWindow,
+    provider: String,
+    base: String,
+) -> Result<bool, String> {
+    settings_only(&window)?;
+    if provider == "ollama" {
+        return Ok(false);
+    }
+    let url = endpoint(&provider, &base)?;
+    tauri::async_runtime::spawn_blocking(move || match entry(&url)?.get_password() {
+        Ok(s) => Ok(!s.is_empty()),
+        Err(keyring::Error::NoEntry) => Ok(false),
+        Err(_) => Err("Credential access failed".to_string()),
+    })
+    .await
+    .map_err(|_| "Credential store unavailable")?
+}
+
+// Only write after the chosen endpoint accepts the candidate. Failed attempts
+// must leave any previously working credential in the vault untouched.
+async fn verify_then_save(
+    url: Url,
+    anthropic: bool,
+    candidate: String,
+    save: impl FnOnce(String) -> Result<(), String> + Send + 'static,
+) -> Result<Vec<String>, String> {
+    if candidate.is_empty()
+        || candidate.len() > 2048
+        || !candidate.bytes().all(|b| b.is_ascii_graphic())
+    {
+        return Err("Invalid API key".into());
+    }
+    let models = list_models(
+        client(Duration::from_secs(15))?,
+        url,
+        anthropic,
+        Some(candidate.clone()),
+    )
+    .await?;
+    tauri::async_runtime::spawn_blocking(move || save(candidate))
+        .await
+        .map_err(|_| "Credential store unavailable")??;
+    Ok(models)
+}
+
 #[tauri::command]
 pub async fn chat_key(
     window: WebviewWindow,
     provider: String,
     base: String,
     secret: Option<String>,
-) -> Result<(), String> {
+) -> Result<Vec<String>, String> {
     settings_only(&window)?;
     if provider == "ollama" {
         return Err("Ollama does not need a key".into());
     }
     let url = endpoint(&provider, &base)?;
-    tauri::async_runtime::spawn_blocking(move || {
-        let item = entry(&url)?;
-        let result = match secret {
-            Some(v)
-                if !v.is_empty() && v.len() <= 2048 && v.bytes().all(|b| b.is_ascii_graphic()) =>
-            {
-                item.set_password(&v)
-            }
-            None => match item.delete_credential() {
-                Err(keyring::Error::NoEntry) => Ok(()),
-                result => result,
+    if let Some(candidate) = secret {
+        let enabled = window
+            .state::<Mutex<Store>>()
+            .lock()
+            .unwrap()
+            .settings
+            .integrations
+            .ai;
+        authorized(&provider, enabled)?;
+        return verify_then_save(
+            url.clone(),
+            provider == "anthropic",
+            candidate,
+            move |value| {
+                let vault = entry(&url)?;
+                vault
+                    .set_password(&value)
+                    .map_err(|_| "Could not update credential")?;
+                if vault.get_password().is_ok_and(|read| read == value) {
+                    Ok(())
+                } else {
+                    Err("Credential readback failed".into())
+                }
             },
-            _ => return Err("Invalid API key".to_string()),
-        };
-        result.map_err(|_| "Could not update credential".to_string())
+        )
+        .await;
+    }
+    tauri::async_runtime::spawn_blocking(move || match entry(&url)?.delete_credential() {
+        Ok(()) | Err(keyring::Error::NoEntry) => Ok(vec![]),
+        Err(_) => Err("Could not update credential".to_string()),
     })
     .await
     .map_err(|_| "Credential store unavailable")?
 }
+
 async fn credential(provider: &str, url: &Url) -> Result<Option<String>, String> {
     if provider == "ollama" {
         return Ok(None);
@@ -434,6 +520,7 @@ pub async fn send_chat(
     authorized(&q.provider, settings.integrations.ai)?;
     active.stop();
     let selected = &settings.integrations.llm;
+    check_pair(selected)?;
     if q.model.is_empty()
         || q.provider != selected.provider
         || q.base != selected.base
@@ -512,6 +599,19 @@ mod tests {
                 assert_eq!(r.headers()["authorization"], "Bearer fixture-key");
                 assert!(!r.headers().contains_key("x-api-key"))
             }
+        }
+    }
+    #[test]
+    fn rejects_cross_provider_ids_without_blocking_gateways() {
+        let mut model = Selection {
+            provider: "openai".into(),
+            base: String::new(),
+            model: "deepseek-flash".into(),
+        };
+        assert_eq!(check_pair(&model).unwrap_err(), "Model belongs to deepseek");
+        for provider in ["deepseek", "remote", "openrouter", "ollama"] {
+            model.provider = provider.into();
+            assert!(check_pair(&model).is_ok())
         }
     }
     #[test]
@@ -735,6 +835,43 @@ mod loopback_tests {
         assert_eq!(payload["messages"][1]["content"], request().text);
         assert!(payload.get("tools").is_none());
         worker.join().unwrap();
+    }
+    #[tokio::test]
+    async fn failed_candidate_never_replaces_a_key() {
+        for status in [401, 403, 429, 200] {
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            let url = Url::parse(&format!("http://{}/v1", listener.local_addr().unwrap())).unwrap();
+            let worker = std::thread::spawn(move || {
+                let (mut socket, _) = listener.accept().unwrap();
+                let mut bytes = [0; 2048];
+                let count = socket.read(&mut bytes).unwrap();
+                let headers = String::from_utf8_lossy(&bytes[..count]).to_lowercase();
+                assert!(headers.contains("authorization: bearer candidate"));
+                let body = r#"{"data":[{"id":"deepseek-flash"}]}"#;
+                write!(
+                    socket,
+                    "HTTP/1.1 {status} Test\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                    body.len(),
+                    body
+                )
+                .unwrap();
+            });
+            let old = std::sync::Arc::new(Mutex::new("old".to_string()));
+            let saved = old.clone();
+            let result = verify_then_save(url, false, "candidate".into(), move |v| {
+                *saved.lock().unwrap() = v;
+                Ok(())
+            })
+            .await;
+            worker.join().unwrap();
+            if status == 200 {
+                assert_eq!(result.unwrap(), ["deepseek-flash"]);
+                assert_eq!(*old.lock().unwrap(), "candidate")
+            } else {
+                assert!(result.is_err());
+                assert_eq!(*old.lock().unwrap(), "old")
+            }
+        }
     }
     #[tokio::test]
     async fn actual_http_errors_and_truncated_stream() {

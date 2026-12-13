@@ -28,6 +28,13 @@ pub fn update_settings(
     use tauri_plugin_autostart::ManagerExt;
     let (snapshot, changed_model) = {
         let mut store = state.lock().map_err(|_| "State lock")?;
+        if let Some(next) = &patch.integrations {
+            if next.ai
+                && (next.llm != store.settings.integrations.llm || !store.settings.integrations.ai)
+            {
+                crate::chat::check_pair(&next.llm)?;
+            }
+        }
         let previous = store.settings.autostart;
         let change = patch.autostart.is_some_and(|v| v != previous);
         let set_startup = |value| {
