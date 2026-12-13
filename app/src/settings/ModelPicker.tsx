@@ -1,3 +1,4 @@
+import { expectedProvider } from "../shared/providerMatch";
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { ModelSelection } from "../shared/state";
@@ -14,6 +15,11 @@ export function ModelPicker({
 }) {
   const t = (en: string, vn: string) => (vi ? vn : en);
   const { provider, base, model } = value;
+  const suggested = providers.find(
+    (p) => p.id === expectedProvider(provider, model),
+  );
+  const company = providers.find((p) => p.id === provider)?.name ?? provider;
+  const [saved, setSaved] = useState<boolean>();
   const custom = provider === "remote";
   const local = provider === "ollama";
   const url = providers.find((p) => p.id === provider)?.url || base;
@@ -24,9 +30,23 @@ export function ModelPicker({
   const [working, setWorking] = useState(false);
   const [status, setStatus] = useState("");
   const [problem, setProblem] = useState("");
+  const pending = useRef(0);
   const generation = useRef(0);
   useEffect(() => {
-    generation.current++;
+    const current = ++generation.current;
+    setSaved(undefined);
+    if (!local && url) {
+      const timer = window.setTimeout(
+        () =>
+          void invoke<boolean>("chat_key_saved", { provider, base })
+            .then((ok) => {
+              if (generation.current === current) setSaved(ok);
+            })
+            .catch(() => {}),
+        custom ? 400 : 0,
+      );
+      pending.current = timer;
+    }
     setWorking(false);
     setModels([]);
     setStatus("");
@@ -35,25 +55,30 @@ export function ModelPicker({
     if (secret.current) secret.current.value = "";
     setHasInput(false);
     return () => {
+      window.clearTimeout(pending.current);
       generation.current++;
     };
-  }, [provider, base]);
+  }, [provider, base, local, url, custom]);
   const execute = async (action: "forget" | "save" | "load") => {
     const token = ++generation.current;
     setProblem("");
     setStatus("");
     setWorking(true);
     try {
+      const key = secret.current;
+      const items =
+        action === "load"
+          ? await invoke<string[]>("chat_models", { provider, base })
+          : await invoke<string[]>("chat_key", {
+              provider,
+              base,
+              secret: action === "forget" ? null : key?.value.trim(),
+            });
+      if (token !== generation.current) return;
       if (action !== "load") {
-        const key = secret.current;
-        await invoke("chat_key", {
-          provider,
-          base,
-          secret: action === "forget" ? null : key?.value.trim(),
-        });
-        if (token !== generation.current) return;
         if (key) key.value = "";
         setHasInput(false);
+        setSaved(action === "save");
         setModels([]);
         if (action === "forget") {
           setStatus(
@@ -61,10 +86,7 @@ export function ModelPicker({
           );
           return;
         }
-        setStatus(t("API key saved.", "Đã lưu API key."));
       }
-      const items = await invoke<string[]>("chat_models", { provider, base });
-      if (token !== generation.current) return;
       setModels(items);
       enter(!!model && !items.includes(model));
       setStatus(
@@ -109,13 +131,44 @@ export function ModelPicker({
                       "Could not load models. Enter a model ID manually or retry.",
                       "Không tải được danh sách. Nhập ID model thủ công hoặc thử lại.",
                     );
-      setProblem(error);
+      if (action === "save") {
+        if (secret.current) secret.current.value = "";
+        setHasInput(false);
+      }
+      setProblem(
+        (action === "save"
+          ? t("New key not saved. ", "Chưa lưu khóa mới. ")
+          : "") + error,
+      );
     } finally {
       if (token === generation.current) setWorking(false);
     }
   };
   return (
     <div className="model-picker">
+      {suggested && (
+        <div role="alert" className="provider-mismatch">
+          <strong>
+            {t(
+              "Model and provider do not match",
+              "Model và nhà cung cấp không khớp",
+            )}
+          </strong>
+          <p>
+            {t(
+              `${model} belongs to ${suggested.name}, not ${company}. Switch providers and enter your key there.`,
+              `${model} thuộc ${suggested.name}. Hãy chuyển nhà cung cấp và nhập lại khóa của ${suggested.name}.`,
+            )}
+          </p>
+          <button
+            type="button"
+            onClick={() => change({ provider: suggested.id, base: "", model })}
+          >
+            {t("Switch to ", "Chuyển sang ")}
+            {suggested.name}
+          </button>
+        </div>
+      )}
       <label>
         {t("Provider", "Nhà cung cấp")}
         <select
@@ -154,7 +207,14 @@ export function ModelPicker({
       {!local && (
         <div>
           <label htmlFor="llm-key">
-            API key {custom ? t("(optional)", "(tùy chọn)") : ""}
+            API key{" "}
+            {saved === true && (
+              <span className="key-saved">
+                {t("· Saved for ", "· Đã lưu cho ")}
+                {company}
+              </span>
+            )}{" "}
+            {custom ? t("(optional)", "(tùy chọn)") : ""}
           </label>
           <div className="key-controls">
             <input
@@ -172,7 +232,7 @@ export function ModelPicker({
             <button
               type="button"
               className="model-save"
-              disabled={working || !hasInput || !url}
+              disabled={working || !hasInput || !url || !!suggested}
               onClick={() => void execute("save")}
             >
               {t("Save & load models", "Lưu và tải model")}
@@ -243,7 +303,7 @@ export function ModelPicker({
           )}
           <button
             type="button"
-            disabled={working || !url || hasInput}
+            disabled={working || !url || hasInput || !!suggested}
             onClick={() => void execute("load")}
           >
             {working
@@ -251,6 +311,14 @@ export function ModelPicker({
               : t("Load models", "Tải model")}
           </button>
         </div>
+        {hasInput && (
+          <small>
+            {t(
+              "Use Save & load models to verify the new key before applying.",
+              "Chọn Lưu và tải model để kiểm tra khóa mới trước khi áp dụng.",
+            )}
+          </small>
+        )}
         {status && <small role="status">{status}</small>}
         {problem && (
           <small className="model-error" role="alert">

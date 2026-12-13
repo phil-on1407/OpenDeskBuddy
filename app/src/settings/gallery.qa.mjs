@@ -45,8 +45,10 @@ async function setup(options = {}) {
     mockIPC(async (cmd, args) => {
       if(cmd==='chat_key'){
         window.qa.calls.push({cmd,provider:args.provider,removed:args.secret===null})
-        return
+        if(args.secret==='bad-key')throw 'Provider HTTP 401'
+        return [args.provider+'-first',args.provider+'-second']
       }
+      if(cmd==='chat_key_saved')return false
       window.qa.calls.push({cmd, args});
       if(cmd==='chat_models'){
         if(args.provider==='groq')throw 'Provider HTTP 401'
@@ -211,6 +213,22 @@ try {
     0,
   );
   const key = page.locator("#llm-key");
+  await page.locator("#llm-model").fill("deepseek-flash");
+  await page.getByText("Model and provider do not match").waitFor();
+  assert.ok(
+    await page.getByRole("button", { name: "Apply", exact: true }).isDisabled(),
+  );
+  await page.screenshot({
+    path: resolve(root, "../docs/qa/provider-mismatch.png"),
+    animations: "disabled",
+  });
+  await page.getByRole("button", { name: "Switch to DeepSeek" }).click();
+  assert.equal(await provider.inputValue(), "deepseek");
+  assert.equal(await page.locator("#llm-model").inputValue(), "deepseek-flash");
+  await key.fill("bad-key");
+  await page.getByRole("button", { name: "Save & load models" }).click();
+  await page.getByText(/New key not saved/).waitFor();
+  await provider.selectOption("openai");
   await key.fill("fixture-never-return");
   await provider.selectOption("deepseek");
   assert.equal(await key.inputValue(), "");

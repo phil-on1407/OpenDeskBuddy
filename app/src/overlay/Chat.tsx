@@ -1,3 +1,4 @@
+import { expectedProvider } from "../shared/providerMatch";
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -14,7 +15,10 @@ export default function Chat() {
   const selection = snapshot?.settings.integrations.llm;
   const { provider = "", base = "", model = "" } = selection ?? {};
   const company = providers.find((p) => p.id === provider);
-  const ready = enabled && !!company && !!model;
+  const suggested = providers.find(
+    (p) => p.id === expectedProvider(provider, model),
+  );
+  const ready = enabled && !!company && !!model && !suggested;
   const [question, setQuestion] = useState("");
   const [attachment, attach] = useState("");
   const [notice, notify] = useState("");
@@ -79,17 +83,32 @@ export default function Chat() {
                 "Save your API key in Integrations.",
                 "Hãy lưu API key trong Tích hợp.",
               )
-            : /401|403/.test(message)
+            : message.includes("401")
               ? t(
-                  "Check your API key and model access.",
-                  "Kiểm tra API key và quyền truy cập model.",
+                  `${company.name} rejected the key (401). Save a valid key for this provider.`,
+                  `${company.name} từ chối khóa (401). Hãy nhập lại API key đúng dịch vụ.`,
                 )
-              : message.includes("429")
+              : message.includes("403")
                 ? t(
-                    "Rate limit reached. Try again later.",
-                    "Đã đạt giới hạn yêu cầu. Hãy thử lại sau.",
+                    "Your account cannot use this model (403). Check its permissions.",
+                    "Tài khoản chưa có quyền dùng model này (403).",
                   )
-                : message,
+                : message.includes("404")
+                  ? t(
+                      "Model or endpoint not found (404). Reload models in Settings.",
+                      "Không tìm thấy model hoặc địa chỉ API (404). Hãy tải lại danh sách model.",
+                    )
+                  : message.includes("400")
+                    ? t(
+                        "This model rejected the chat request (400). Try another chat model.",
+                        "Model từ chối yêu cầu (400). Hãy thử model chat khác.",
+                      )
+                    : message.includes("429")
+                      ? t(
+                          "Rate limit reached. Try again later.",
+                          "Đã đạt giới hạn yêu cầu. Hãy thử lại sau.",
+                        )
+                      : message,
         );
       }
     } finally {
@@ -99,6 +118,22 @@ export default function Chat() {
   const configure = () =>
     void invoke("open_ai_settings").catch((e) => notify(String(e)));
   if (!snapshot) return null;
+  if (enabled && suggested)
+    return (
+      <section className="conversation setup">
+        <img src="/owl.svg" alt="" width={60} />
+        <h2>{t("Check your provider", "Kiểm tra nhà cung cấp")}</h2>
+        <p>
+          {t(
+            `${model} belongs to ${suggested.name}. Your current provider is ${company?.name}. No message was sent.`,
+            `${model} thuộc ${suggested.name}, nhưng bạn đang chọn ${company?.name}. Chưa gửi tin nhắn nào.`,
+          )}
+        </p>
+        <button className="send" onClick={configure}>
+          {t("Fix AI settings", "Sửa cài đặt AI")}
+        </button>
+      </section>
+    );
   if (!ready)
     return (
       <section className="conversation setup">
@@ -166,18 +201,20 @@ export default function Chat() {
         {history.map((turn, i) => (
           <article key={i}>
             <p>{turn.question}</p>
-            <ChatMarkdown
-              text={
-                turn.answer ||
-                (busy && i === history.length - 1
-                  ? "…"
-                  : t("No response", "Chưa có phản hồi"))
-              }
-            />
+            {turn.answer ? (
+              <ChatMarkdown text={turn.answer} />
+            ) : busy && i === history.length - 1 ? (
+              <p aria-live="polite">…</p>
+            ) : null}
           </article>
         ))}
       </div>
-      {notice && <small role="status">{notice}</small>}
+      {notice && (
+        <div className="chat-error" role="status">
+          <span>{notice}</span>
+          <button onClick={configure}>{t("AI settings", "Cài đặt AI")}</button>
+        </div>
+      )}
       {attachment && <button onClick={() => attach("")}>{attachment} ×</button>}
       <form
         onSubmit={(e) => {

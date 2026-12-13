@@ -880,3 +880,17 @@
   background: var(--surface);
   z-index: 2;
 }
+.provider-mismatch {
+  padding: 12px 14px;
+  border: 1px solid #e2ac6c;
+  background: #faad4214;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.provider-mismatch p {
+  margin: 5px 0 10px;
+}
+.key-saved {
+  font-weight: 500;
+  color: var(--accent);
+}

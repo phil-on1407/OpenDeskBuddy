@@ -1,3 +1,4 @@
+import { expectedProvider } from "../shared/providerMatch";
 import { ModelPicker } from "./ModelPicker";
 import { Packs } from "../shared/Community";
 import {
@@ -152,6 +153,12 @@ export default function Settings() {
   };
   const language = draft?.language ?? "en";
   const t = strings[language];
+  const badModel =
+    patch.integrations?.ai &&
+    !!expectedProvider(
+      patch.integrations.llm.provider,
+      patch.integrations.llm.model,
+    );
   const dirty = Object.keys(patch).length > 0;
   const change = (next: SettingsPatch) => {
     setPatch((p) => ({ ...p, ...next }));
@@ -768,7 +775,7 @@ export default function Settings() {
                 <button
                   className="apply-button"
                   onClick={() => void save()}
-                  disabled={!dirty || busy}
+                  disabled={!dirty || busy || badModel}
                 >
                   {busy ? t.saving : t.apply}
                 </button>

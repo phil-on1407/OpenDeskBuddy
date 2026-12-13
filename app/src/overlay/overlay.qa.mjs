@@ -183,6 +183,25 @@ try {
       integrations: {
         ...window.qa.get().settings.integrations,
         ai: true,
+        llm: { provider: "openai", model: "deepseek-flash", base: "" },
+      },
+    }),
+  );
+  await chat.getByText("Check your provider").waitFor();
+  assert.equal(await chat.locator("form").count(), 0);
+  await chat.getByRole("button", { name: "Fix AI settings" }).click();
+  assert.equal(
+    await chat.evaluate(
+      () => window.qa.calls.filter((c) => c.cmd === "send_chat").length,
+    ),
+    0,
+  );
+  await shot(chat, "chat-mismatch");
+  await chat.evaluate(() =>
+    window.qa.push({
+      integrations: {
+        ...window.qa.get().settings.integrations,
+        ai: true,
         llm: { provider: "anthropic", base: "", model: "claude-test" },
       },
     }),
@@ -230,6 +249,7 @@ try {
     .getByRole("status")
     .filter({ hasText: "Provider unavailable" })
     .waitFor();
+  assert.equal(await chat.getByText("No response").count(), 0);
   await shot(chat, "chat-provider-error");
   await chat.getByRole("button", { name: "Clear", exact: true }).click();
   assert.equal(await chat.locator(".chat-feed article").count(), 0);

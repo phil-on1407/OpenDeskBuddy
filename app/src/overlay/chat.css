@@ -118,3 +118,15 @@
 .chat-destination {
   color: #67597f;
 }
+.conversation .chat-error {
+  align-items: center;
+  padding: 10px;
+  background: #ffeedf;
+  color: #743200;
+  font-size: 13px;
+  line-height: 1.45;
+  border-radius: 12px;
+}
+.chat-error button {
+  flex-shrink: 0;
+}
