@@ -1,3 +1,4 @@
+import Workspaces from "./Workspaces";
 import { expectedProvider } from "../shared/providerMatch";
 import { ModelPicker } from "./ModelPicker";
 import { Packs } from "../shared/Community";
@@ -22,7 +23,13 @@ import "./settings.css";
 
 const buddies = ["owl", "dragon", "mochi", "orbit", "sprout", "luna"] as const;
 const extraBuddies = ["codex-fox", "codex-otter"] as const;
-const sections = ["companion", "behavior", "integrations", "privacy"] as const;
+const sections = [
+  "workspaces",
+  "companion",
+  "behavior",
+  "integrations",
+  "privacy",
+] as const;
 type Section = (typeof sections)[number];
 type Failure =
   | "saveError"
@@ -53,6 +60,9 @@ function Icon({ name }: { name: Section }) {
       strokeLinejoin="round"
       aria-hidden="true"
     >
+      {name === "workspaces" && (
+        <path d="M4 6h5l2 2h9v12H4zM16 1v5m-2.5-2.5h5M10 12l4 2.5-4 2.5z" />
+      )}
       {name === "companion" && (
         <>
           <path d="M7 14c-4 3-2 7 1 6 3-1 5-1 8 0 3 1 5-3 1-6l-2-2c-2-2-4-2-6 0Z" />
@@ -141,7 +151,7 @@ export default function Settings() {
   const { snapshot, error } = useSnapshot();
   const [patch, setPatch] = useState<SettingsPatch>({});
   const [resetKey, resetPicker] = useState(0);
-  const [section, setSection] = useState<Section>("companion");
+  const [section, setSection] = useState<Section>("workspaces");
   const [failure, setFailure] = useState<Failure>();
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -174,6 +184,10 @@ export default function Settings() {
     }
   };
   useEffect(() => {
+    const spaces = listen("open_workspaces", () => {
+      setSection("workspaces");
+      window.scrollTo(0, 0);
+    });
     const navigate = listen("configure_ai", () => {
       setSection("integrations");
       window.scrollTo(0, 0);
@@ -189,6 +203,7 @@ export default function Settings() {
     });
     return () => {
       void off.then((stop) => stop());
+      void spaces.then((stop) => stop());
       void navigate.then((stop) => stop());
     };
   }, []);
@@ -282,7 +297,10 @@ export default function Settings() {
             <button
               key={id}
               className={section === id ? "nav-item active" : "nav-item"}
-              onClick={() => setSection(id)}
+              onClick={() => {
+                setSection(id);
+                window.scrollTo(0, 0);
+              }}
               aria-current={section === id ? "page" : undefined}
               title={t[id]}
             >
@@ -309,17 +327,21 @@ export default function Settings() {
               <option value="vi">Tiếng Việt</option>
             </select>
           </label>
-          <span className="version-label">DeskBuddy · 0.3</span>
+          <span className="version-label">DeskBuddy · 0.4</span>
         </div>
       </aside>
       <div className="settings-main">
         <header className="settings-heading">
           <div>
-            {section !== "companion" && <p className="eyebrow">{t[section]}</p>}
+            {section !== "companion" && section !== "workspaces" && (
+              <p className="eyebrow">{t[section]}</p>
+            )}
             <h1>{section === "companion" ? t.title : t[`${section}Title`]}</h1>
-            <p>
-              {section === "companion" ? t.subtitle : t[`${section}Subtitle`]}
-            </p>
+            {section !== "workspaces" && (
+              <p>
+                {section === "companion" ? t.subtitle : t[`${section}Subtitle`]}
+              </p>
+            )}
           </div>
           <select
             className="mobile-language"
@@ -357,6 +379,16 @@ export default function Settings() {
         {draft && (
           <>
             <fieldset className="settings-content" disabled={busy}>
+              {section === "workspaces" && snapshot && (
+                <Workspaces
+                  key={resetKey}
+                  settings={{ ...snapshot.settings, language }}
+                  configure={() => {
+                    setSection("integrations");
+                    window.scrollTo(0, 0);
+                  }}
+                />
+              )}
               {section === "companion" && (
                 <>
                   <div
@@ -639,6 +671,17 @@ export default function Settings() {
                     >
                       {t.openChat}
                     </button>
+                    {draft.integrations.ai && (
+                      <button
+                        disabled={dirty}
+                        onClick={() => {
+                          setSection("workspaces");
+                          window.scrollTo(0, 0);
+                        }}
+                      >
+                        {t.workspaces} →
+                      </button>
+                    )}
                     {dirty &&
                       draft.integrations.ai &&
                       snapshot?.settings.integrations.ai && (
@@ -744,43 +787,47 @@ export default function Settings() {
                 </div>
               )}
             </fieldset>
-            <footer className="settings-footer">
-              <label className="size-control">
-                <span>
-                  {t.size}
-                  <output>{draft.sizeDip} DIP</output>
-                </span>
-                <input
-                  aria-label={t.size}
-                  type="range"
-                  min="80"
-                  max="320"
-                  step="10"
-                  disabled={busy}
-                  value={draft.sizeDip}
-                  onChange={(e) => change({ sizeDip: Number(e.target.value) })}
-                />
-              </label>
-              <div className="save-actions">
-                <span className="save-status" role="status">
-                  {saved ? t.saved : dirty ? t.draft : t.ready}
-                </span>
-                <button
-                  className="cancel-button"
-                  onClick={cancel}
-                  disabled={!dirty || busy}
-                >
-                  {t.cancel}
-                </button>
-                <button
-                  className="apply-button"
-                  onClick={() => void save()}
-                  disabled={!dirty || busy || badModel}
-                >
-                  {busy ? t.saving : t.apply}
-                </button>
-              </div>
-            </footer>
+            {(section !== "workspaces" || dirty) && (
+              <footer className="settings-footer">
+                <label className="size-control">
+                  <span>
+                    {t.size}
+                    <output>{draft.sizeDip} DIP</output>
+                  </span>
+                  <input
+                    aria-label={t.size}
+                    type="range"
+                    min="80"
+                    max="320"
+                    step="10"
+                    disabled={busy}
+                    value={draft.sizeDip}
+                    onChange={(e) =>
+                      change({ sizeDip: Number(e.target.value) })
+                    }
+                  />
+                </label>
+                <div className="save-actions">
+                  <span className="save-status" role="status">
+                    {saved ? t.saved : dirty ? t.draft : t.ready}
+                  </span>
+                  <button
+                    className="cancel-button"
+                    onClick={cancel}
+                    disabled={!dirty || busy}
+                  >
+                    {t.cancel}
+                  </button>
+                  <button
+                    className="apply-button"
+                    onClick={() => void save()}
+                    disabled={!dirty || busy || badModel}
+                  >
+                    {busy ? t.saving : t.apply}
+                  </button>
+                </div>
+              </footer>
+            )}
           </>
         )}
       </div>

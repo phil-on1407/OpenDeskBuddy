@@ -72,6 +72,7 @@ async function setup(options = {}) {
     }),
   );
   await page.goto("http://127.0.0.1:1432/");
+  await page.getByRole("button", { name: "Companion", exact: true }).click();
   await page.getByRole("radio", { name: /^Owl/ }).waitFor();
   await page
     .locator(".buddy-art img")
@@ -152,6 +153,7 @@ try {
   assert.equal(savedCall.args.expectedRevision, 2);
   assert.deepEqual(savedCall.args.patch, { buddyId: "mochi", pixel: true });
   await page.reload();
+  await page.getByRole("button", { name: "Companion", exact: true }).click();
   await page.getByRole("button", { name: "Pixel", exact: true }).waitFor();
   assert.equal(
     await page
@@ -245,6 +247,7 @@ try {
     ),
   );
   await page.reload();
+  await page.getByRole("button", { name: "Companion", exact: true }).click();
   await page.getByRole("button", { name: "Integrations", exact: true }).click();
   assert.equal(await provider.inputValue(), "deepseek");
   assert.equal(
@@ -378,6 +381,7 @@ try {
     route.fulfill({ status: 404, body: "" }),
   );
   await missing.reload();
+  await missing.getByRole("button", { name: "Companion", exact: true }).click();
   await missing.getByText("Poster unavailable", { exact: true }).waitFor();
   await missing.getByRole("radio", { name: /^Dragon/ }).click();
   assert.equal(
