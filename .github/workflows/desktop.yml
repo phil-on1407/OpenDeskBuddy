@@ -1,0 +1,59 @@
+name: Desktop QA
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  packs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.8.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.24.0
+      - run: pnpm --dir app install --frozen-lockfile
+      - run: pnpm --dir app verify:packs
+      - run: pnpm --dir app test:packs
+      - run: node --test packages/buddy-sdk/test.mjs
+  desktop:
+    needs: packs
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-2022]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.8.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.24.0
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.1
+          components: clippy,rustfmt
+      - run: pnpm --dir app install --frozen-lockfile
+      - run: pnpm --dir app typecheck
+      - run: pnpm --dir app lint
+      - run: pnpm --dir app test
+      - run: pnpm --dir app build
+      - run: cargo fmt --manifest-path app/src-tauri/Cargo.toml --check
+      - run: cargo clippy --manifest-path app/src-tauri/Cargo.toml --all-targets --locked -- -D warnings
+      - run: cargo test --manifest-path app/src-tauri/Cargo.toml --locked
+      - run: cargo test --manifest-path app/cli/Cargo.toml --locked
+      - if: github.event_name == 'workflow_dispatch'
+        run: node scripts/bundle.mjs
+      - if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-${{ matrix.os }}
+          path: release/
+          if-no-files-found: error
