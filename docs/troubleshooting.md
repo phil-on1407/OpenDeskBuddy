@@ -1,0 +1,12 @@
+# Troubleshooting
+- If transparent areas appear black, use Settings → Behavior and enable the solid background. Confirm graphics acceleration is available. On Windows, install or repair the Microsoft WebView2 Evergreen runtime.
+- For clicks blocked by the companion, choose passthrough in Behavior. Choose **Restore interaction** in the tray to re-enable clicks. Use **Reset position** if a display was disconnected. Start the app again to reveal a hidden buddy.
+- If the tray is missing, quit DeskBuddy and reopen the application bundle. Test a single instance before enabling launch at login.
+- A poster indicates reduced motion or model load failure. Check the motion setting first. Run `pnpm --dir app verify:packs` from source. Relaunch after a graphics reset.
+- Following an active window is optional. If macOS Accessibility is denied the companion uses a desktop anchor. DeskBuddy does not require Screen Recording.
+- For an unreachable Ollama model, check that the server is listening on 127.0.0.1 port 11434 and the selected model is installed. Select Ollama and use Load models. If a cloud provider returns 401 or 403, check the API key and model access. For 429, check provider limits before retrying. Enter a chat model ID manually when discovery is unavailable.
+- Quit first and back up the config directory (`~/Library/Application Support/dev.deskbuddy.app` or `%APPDATA%\\dev.deskbuddy.app`). Rename settings.json to restore defaults. Copy settings.backup.json to settings.json to restore the previous revision. Preserve future schema files and use a newer build to read them. Remove saved credentials in Settings → Integrations before uninstall.
+
+- If a provider and model do not match, go to Integrations, switch providers and enter the key issued by that service. Keys do not transfer automatically. Save & load models checks the candidate before replacing a working credential. HTTP 401 indicates an authentication failure. A 403 may mean the account cannot use the requested resource.
+- If an app fails to open, reselect the installed application and project folder. Codex requires a working desktop URL handler. Replace the default YouTube search with a playlist or video URL. Autoplay is controlled by your browser.
+- If Vietnamese text loses accents, check that the intended Telex input source is selected. The composer preserves marked text and waits for the IME to commit it. Press Enter after committing the composition.
