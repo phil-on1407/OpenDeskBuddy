@@ -149,6 +149,19 @@ fn check(app: &AppHandle) -> Result<(), String> {
                 crate::core::focus::handle_menu(app, action);
             }
             eprintln!("Focus UI and tray dispatch passed");
+            verify(
+                &settings,
+                "document.querySelector('.ws-banner') !== null".into(),
+            )?;
+            if tauri::async_runtime::block_on(crate::workspaces::workspace_access(
+                settings.clone(),
+                app.clone(),
+            ))
+            .is_ok()
+            {
+                return Err("Workspace bypassed key requirement".into());
+            }
+            eprintln!("Workspace landing page and disabled-AI gate passed");
             let chat = app.get_webview_window("chat").ok_or("No chat")?;
             verify(
                 &chat,
@@ -186,6 +199,10 @@ fn check(app: &AppHandle) -> Result<(), String> {
                     format!(
                         "document.querySelector('.chat-model small')?.textContent === '{model}'"
                     ),
+                )?;
+                verify(
+                    &chat,
+                    "document.querySelector('textarea[autocorrect=off]') !== null".into(),
                 )?;
                 verify(&settings,format!("document.querySelector('.model-picker select')?.value === '{provider}' && !!document.querySelector('#llm-key') === {}",provider!="ollama"))?;
             }
