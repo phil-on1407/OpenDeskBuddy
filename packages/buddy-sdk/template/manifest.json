@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "id": "community.example-pebble",
+  "name": "Pebble",
+  "kind": "sprite",
+  "license": "LicenseRef-Project-Art-Pending",
+  "attribution": "Original geometric sprite generated for the DeskBuddy SDK.",
+  "poster": "poster.png",
+  "sheet": "sheet.png",
+  "rendering": "pixelated",
+  "footAnchor": [
+    0.5,
+    0.9
+  ],
+  "clips": {
+    "idle": {
+      "frames": [
+        [
+          0,
+          0,
+          32,
+          32
+        ],
+        [
+          32,
+          0,
+          32,
+          32
+        ]
+      ],
+      "fps": 2,
+      "loop": true
+    }
+  },
+  "aliases": {
+    "blink": "idle",
+    "focus": "idle"
+  }
+}

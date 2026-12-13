@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>DeskBuddy • transparency and pointer test</title>
+<style>
+  body { margin:0; font:16px system-ui; text-align:center; background:#252332; color:#fff; }
+  section { position:absolute; inset:0; background:repeating-conic-gradient(#faf4ef 0 25%, #4f4860 0 50%) 0 0 / 48px 48px;
+    display:grid; place-items:center; align-content:center; gap:12px }
+  header, footer { padding:12px; border-radius:12px; background:#252332; }
+  main { display:grid; grid-template-columns:repeat(3,1fr); width:192px; height:192px;
+    outline:2px dashed #e55; }
+  button { border:1px dotted #a84; background:transparent; color:#222; font:bold 17px system-ui; text-shadow:0 0 6px white; }
+  button:active { background:#68ebcd; }
+  textarea { display:block; width:100%; margin-top:8px; }
+</style>
+<section>
+  <header>Center the overlay inside the outline. Check the mesh opening, then click each corner.</header>
+  <main></main>
+  <footer>Corner clicks should increment the counters. A tap on the buddy should leave the center unchanged.
+    <textarea aria-label="Typing test" placeholder="Type sample text here while a bubble appears"></textarea>
+    <output></output>
+  </footer>
+</section>
+<script>
+  for (let i = 0; i < 9; i++) {
+    const cell = document.createElement('button')
+    cell.textContent = '0'
+    cell.onclick = () => cell.textContent = Number(cell.textContent) + 1
+    document.querySelector('main').append(cell)
+  }
+  const report = () => document.querySelector('output').textContent =
+    (document.hasFocus() ? 'Focused' : 'Blurred') + ' • DPR ' + devicePixelRatio
+  for (const event of ['focus', 'blur', 'resize']) addEventListener(event, report)
+  report()
+</script>
+</html>

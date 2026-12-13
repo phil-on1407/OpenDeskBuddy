@@ -1,0 +1,18 @@
+{
+  "name": "@deskbuddy/buddy-sdk",
+  "version": "0.1.0",
+  "type": "module",
+  "license": "UNLICENSED",
+  "bin": {
+    "buddy-sdk": "cli.mjs"
+  },
+  "scripts": {
+    "test": "node --test test.mjs"
+  },
+  "dependencies": {
+    "ajv": "^8.20.0",
+    "gltf-validator": "2.0.0-dev.3.10",
+    "three": "^0.183.0",
+    "esbuild": "^0.25.0"
+  }
+}

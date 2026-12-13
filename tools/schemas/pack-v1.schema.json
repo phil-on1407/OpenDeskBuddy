@@ -1,0 +1,134 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://deskbuddy.local/schemas/pack-v1.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "name",
+    "kind",
+    "model",
+    "poster",
+    "thumbnail",
+    "fallback",
+    "license",
+    "footAnchor",
+    "sha256",
+    "source",
+    "provenance",
+    "collision",
+    "clips"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+      "maxLength": 64
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "kind": {
+      "const": "glb"
+    },
+    "model": {
+      "$ref": "#/definitions/path"
+    },
+    "poster": {
+      "$ref": "#/definitions/path"
+    },
+    "thumbnail": {
+      "$ref": "#/definitions/path"
+    },
+    "fallback": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["idle", "blink"],
+      "properties": {
+        "idle": {
+          "$ref": "#/definitions/path"
+        },
+        "blink": {
+          "$ref": "#/definitions/path"
+        }
+      }
+    },
+    "license": {
+      "type": "string",
+      "minLength": 1
+    },
+    "footAnchor": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      }
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "source": {
+      "$ref": "#/definitions/path"
+    },
+    "provenance": {
+      "type": "string",
+      "minLength": 1
+    },
+    "collision": {
+      "type": "string",
+      "minLength": 1
+    },
+    "clips": {
+      "type": "object",
+      "required": ["idle"],
+      "minProperties": 1,
+      "maxProperties": 64,
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9-]*$"
+      },
+      "additionalProperties": false,
+      "properties": {
+        "idle": {}
+      },
+      "patternProperties": {
+        "^[a-z][a-z0-9-]*$": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "loop", "duration"],
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "loop": {
+              "type": "boolean"
+            },
+            "duration": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 600
+            }
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 240,
+      "pattern": "^[a-zA-Z0-9_-]+(?:[./-][a-zA-Z0-9_-]+)*$"
+    }
+  }
+}

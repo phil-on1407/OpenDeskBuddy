@@ -1,0 +1,9 @@
+# Pack verifier
+
+Run `./tools/verify-pack` for every directory in `assets/buddies`, or pass explicit pack directories. Run `pnpm --dir app test:packs` for the synthetic positive and negative fixture suite. The CLI prints JSON and exits nonzero when any pack fails. Redirect stdout to preserve measurements. No network resource is fetched.
+
+The version 1 schema requires an idle clip, fallback images, source/provenance, hash, license and normalized foot anchor. Validation resolves real paths to prevent symlink escape, rejects external GLB URIs, checks every file, enforces 5 MiB/35k triangles/10 draw-call budgets, verifies PNG CRC and bounded decompression, checks alpha and dimensions, verifies the GLB hash, runs Khronos glTF Validator, and parses the real GLB with the installed Three.js GLTFLoader. Every clip advances through its full duration at 30 Hz in AnimationMixer; tracks, transforms and sampled skinned bounds must stay finite. Manifest durations must match to within 1 ms. All clips must have names, positive duration and tracks. Skinning and normals are required.
+
+Draw counts are CPU primitive/group estimates. This tool cannot prove WebView lighting, transparency, GPU draw counters, silhouette or poster appearance. Those require the running renderer. The Node test supplies ImageBitmapLoader with actual decoded RGBA pixels from pngjs. It rejects missing texture bindings. The seven organic characters use embedded normal maps. Orbit uses a smooth material. Interlaced PNGs and non-PNG images are rejected with explicit errors. Art license strings containing `Pending` produce a separate release warning even when technical checks pass.
+
+The tests create isolated synthetic rigged GLBs and PNGs in the OS temp directory, then clean them up. They do not need Blender or generated project art and never modify runtime assets.

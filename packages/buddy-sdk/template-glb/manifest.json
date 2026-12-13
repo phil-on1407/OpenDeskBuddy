@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "community.example-crystal",
+  "name": "Crystal",
+  "kind": "glb",
+  "license": "LicenseRef-Project-Art-Pending",
+  "attribution": "Original geometric Crystal example created for DeskBuddy. No third-party assets.",
+  "poster": "poster.png",
+  "footAnchor": [
+    0.5,
+    0.9
+  ],
+  "clips": {
+    "idle": {
+      "name": "idle",
+      "duration": 1,
+      "loop": true
+    }
+  },
+  "aliases": {
+    "blink": "idle",
+    "focus": "idle"
+  },
+  "model": "buddy.glb"
+}

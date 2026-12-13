@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="1024" height="1024">
+  <defs>
+    <linearGradient id="plum" x1="0" y1="0" x2="0.6" y2="1">
+      <stop stop-color="#9556d6"/><stop offset="1" stop-color="#4a276b"/>
+    </linearGradient>
+    <linearGradient id="cream" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#ffffff"/><stop offset="1" stop-color="#fff1e5"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#plum)" d="M14 42 Q4 8 17 11 Q32 13 42 19 Q64 12 86 19 Q96 13 111 11 Q124 8 114 42 C145 94 102 118 64 118 S-17 94 14 42Z"/>
+  <path fill="url(#cream)" d="M64 50 C84 22 109 43 109 68 C109 96 85 105 64 105 S19 96 19 68 C19 43 44 22 64 50Z"/>
+  <path d="M31 69 C33 54 48 54 51 69 M77 69 C80 54 95 54 97 69" fill="none" stroke="#432652" stroke-width="8" stroke-linecap="round"/>
+  <path fill="#ff9d32" d="M54 76 Q64 66 74 76 Q64 99 54 76Z"/>
+</svg>

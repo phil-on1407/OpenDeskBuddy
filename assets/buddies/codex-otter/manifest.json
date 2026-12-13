@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "id": "codex-otter",
+  "name": "Codex Otter",
+  "kind": "glb",
+  "model": "buddy.glb",
+  "poster": "poster.png",
+  "thumbnail": "thumbnail.png",
+  "fallback": {
+    "idle": "thumbnail.png",
+    "blink": "blink.png"
+  },
+  "license": "LicenseRef-Project-Art-Pending",
+  "footAnchor": [
+    0.5,
+    0.92
+  ],
+  "sha256": "44a6fc325c4f347a0db747c8ec719377b4f4bf73812a4a99306cca3d0041fd2d",
+  "source": "art/source/codex-otter.blend",
+  "provenance": "Original Blender geometry and motion from supplied art direction",
+  "collision": "Projected bone hulls",
+  "clips": {
+    "idle": {
+      "name": "idle",
+      "loop": true,
+      "duration": 4.0
+    },
+    "blink": {
+      "name": "blink",
+      "loop": false,
+      "duration": 0.20833333333333334
+    },
+    "look": {
+      "name": "look",
+      "loop": false,
+      "duration": 1.25
+    },
+    "walk": {
+      "name": "walk",
+      "loop": true,
+      "duration": 0.8333333333333334
+    },
+    "jump": {
+      "name": "jump",
+      "loop": false,
+      "duration": 0.75
+    },
+    "perch": {
+      "name": "perch",
+      "loop": true,
+      "duration": 2.5
+    },
+    "drag": {
+      "name": "drag",
+      "loop": true,
+      "duration": 1.0
+    },
+    "sleep": {
+      "name": "sleep",
+      "loop": true,
+      "duration": 5.0
+    },
+    "wake": {
+      "name": "wake",
+      "loop": false,
+      "duration": 1.0
+    },
+    "success": {
+      "name": "success",
+      "loop": false,
+      "duration": 1.5
+    },
+    "error": {
+      "name": "error",
+      "loop": false,
+      "duration": 1.75
+    },
+    "focus": {
+      "name": "focus",
+      "loop": true,
+      "duration": 4.0
+    },
+    "wave": {
+      "name": "wave",
+      "loop": false,
+      "duration": 1.25
+    }
+  }
+}
