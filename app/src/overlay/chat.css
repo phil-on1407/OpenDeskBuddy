@@ -1,0 +1,120 @@
+.conversation {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 16px;
+  background: #faf7ff;
+  color: #35284b;
+  font: 14px system-ui;
+  gap: 9px;
+}
+.conversation :is(select, input, button) {
+  font: inherit;
+  color: inherit;
+  background: white;
+  border: 1px solid #ddd5ee;
+  border-radius: 12px;
+  padding: 9px;
+  min-width: 0;
+}
+.conversation button:disabled {
+  opacity: 0.5;
+}
+.conversation .send {
+  background: #6636d5;
+  color: white;
+}
+.conversation :is(form, header, footer),
+.conversation > div:not(.chat-feed) {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+.conversation input {
+  flex: 1;
+}
+.conversation > input {
+  flex: none;
+}
+.chat-feed {
+  flex: 1;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.chat-feed p {
+  padding: 10px 14px;
+  background: white;
+  border-radius: 14px;
+  line-height: 1.5;
+}
+.chat-feed article > p:first-child {
+  margin-left: 36px;
+  background: #e7defe;
+}
+
+.chat-answer {
+  background: white;
+  border-radius: 14px;
+  padding: 4px 12px;
+}
+.chat-answer p {
+  padding: 0;
+}
+.chat-answer pre {
+  overflow: auto;
+  white-space: pre-wrap;
+}
+.chat-answer code {
+  font-size: 0.9em;
+  background: #eee8f7;
+}
+.chat-destination {
+  overflow-wrap: anywhere;
+}
+.chat-feed {
+  min-height: 80px;
+}
+.conversation.setup {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 28px;
+}
+.conversation.setup h2 {
+  font-size: 21px;
+  margin: 7px 0 0;
+}
+.conversation.setup p {
+  line-height: 1.55;
+  color: #706282;
+  margin: 0 0 10px;
+}
+.conversation.setup .send {
+  padding: 10px 22px;
+}
+.conversation button.chat-model {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  text-align: left;
+  padding: 12px 14px;
+  gap: 10px;
+}
+.chat-model span:first-child {
+  overflow-wrap: anywhere;
+}
+.chat-model span:last-child {
+  white-space: nowrap;
+  color: #6534c4;
+  font-size: 13px;
+}
+.chat-model small {
+  display: block;
+  margin-top: 4px;
+}
+.chat-destination {
+  color: #67597f;
+}

@@ -1,0 +1,58 @@
+{
+  "numPassedTests": 6,
+  "numFailedTests": 3,
+  "numPendingTests": 0,
+  "numTodoTests": 0,
+  "testResults": [
+    {
+      "name": "DEMO/source.test.ts",
+      "assertionResults": [
+        {
+          "fullName": "DEMO passing test 1",
+          "status": "passed"
+        },
+        {
+          "fullName": "DEMO passing test 2",
+          "status": "passed"
+        },
+        {
+          "fullName": "DEMO passing test 3",
+          "status": "passed"
+        },
+        {
+          "fullName": "DEMO passing test 4",
+          "status": "passed"
+        },
+        {
+          "fullName": "DEMO passing test 5",
+          "status": "passed"
+        },
+        {
+          "fullName": "DEMO passing test 6",
+          "status": "passed"
+        },
+        {
+          "fullName": "DEMO failing test 1",
+          "status": "failed",
+          "failureMessages": [
+            "DEMO excluded stack trace"
+          ]
+        },
+        {
+          "fullName": "DEMO failing test 2",
+          "status": "failed",
+          "failureMessages": [
+            "DEMO excluded stack trace"
+          ]
+        },
+        {
+          "fullName": "DEMO failing test 3",
+          "status": "failed",
+          "failureMessages": [
+            "DEMO excluded stack trace"
+          ]
+        }
+      ]
+    }
+  ]
+}

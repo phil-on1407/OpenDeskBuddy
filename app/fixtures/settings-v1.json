@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "revision": 2,
+  "buddyId": "owl",
+  "sizeDip": 160.0,
+  "anchor": {
+    "monitor": "primary",
+    "x": 0.9,
+    "y": 0.9,
+    "followWindow": false
+  },
+  "motion": "silent",
+  "alwaysOnTop": true,
+  "interactionMode": "auto",
+  "quietHours": {
+    "enabled": false,
+    "startMinute": 1320,
+    "endMinute": 480
+  },
+  "focus": {
+    "durationMinutes": 25,
+    "endsAt": null,
+    "breakMinutes": 5,
+    "sessionId": null,
+    "status": "idle",
+    "phase": "work",
+    "remainingMs": 0,
+    "sessionDurationMs": 0,
+    "notificationState": "none",
+    "clockAdjusted": false
+  },
+  "integrations": {
+    "ai": false,
+    "llm": { "provider": "openai", "base": "", "model": "" },
+    "developer": false,
+    "focusNotifications": false
+  },
+  "personality": "friendly",
+  "language": "en",
+  "gaze": false,
+  "pixel": false,
+  "headphones": false,
+  "onboarded": false,
+  "autostart": false,
+  "solidBackground": false
+}

@@ -1,0 +1,1 @@
+{"identifier":"local-windows","description":"Local UI only","windows":["buddy","settings","bubble","focus","chat"],"permissions":["core:event:default","core:window:allow-start-dragging"]}

@@ -1,0 +1,40 @@
+{
+  "name": "deskbuddy",
+  "private": true,
+  "version": "0.3.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "desktop": "tauri dev",
+    "tauri": "tauri",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "lint": "prettier --check src",
+    "format": "prettier --write src",
+    "build": "tsc --noEmit && vite build",
+    "verify:packs": "node ../tools/verify-pack",
+    "test:packs": "node --test ../tools/verify-pack.test.mjs"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.10.1",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "three": "^0.183.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.10.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@types/three": "^0.183.0",
+    "@vitejs/plugin-react": "^4.7.0",
+    "ajv": "^8.20.0",
+    "gltf-validator": "2.0.0-dev.3.10",
+    "playwright": "1.65.1",
+    "pngjs": "7.0.0",
+    "prettier": "^3.8.0",
+    "typescript": "~5.9.3",
+    "vite": "^6.4.0",
+    "vitest": "^3.2.4"
+  }
+}
