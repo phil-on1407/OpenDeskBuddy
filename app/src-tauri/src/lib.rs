@@ -4,6 +4,7 @@ mod packs;
 mod platform;
 #[cfg(debug_assertions)]
 mod smoke;
+mod workspaces;
 use platform::DesktopAdapter;
 mod commands;
 mod core;
@@ -31,6 +32,13 @@ pub fn run() {
             let _ = commands::visibility(app, &state, true);
         }))
         .invoke_handler(tauri::generate_handler![
+            workspaces::workspace_list,
+            workspaces::workspace_save,
+            workspaces::workspace_remove,
+            workspaces::workspace_pick,
+            workspaces::workspace_access,
+            workspaces::workspace_launch,
+            workspaces::open_workspaces,
             packs::pack_import,
             packs::pack_preview,
             packs::pack_install,
@@ -74,6 +82,9 @@ pub fn run() {
             } else {
                 config
             };
+            app.manage(Mutex::new(workspaces::Catalog::load(
+                config.with_file_name("workspaces.json"),
+            )));
             packs::setup(app.handle(), config.with_file_name("packs"))?;
             app.manage(Mutex::new(core::state::Store::load(config)));
             let extent = app
@@ -163,6 +174,10 @@ pub fn run() {
                 app,
                 &[&items[0], &items[1], &items[2], &items[3], &items[4]],
             )?;
+            let spaces = MenuItem::with_id(app, "workspaces", "Workspaces…", true, None::<&str>)?;
+            let chat = MenuItem::with_id(app, "chat", "Chat with buddy…", true, None::<&str>)?;
+            menu.prepend(&chat)?;
+            menu.prepend(&spaces)?;
             let focus_menu = tauri::menu::Submenu::new(app, "Focus", true)?;
             for (id, title) in [
                 ("focus-show", "Show timer"),
@@ -225,6 +240,15 @@ pub fn run() {
             Ok(())
         })
         .on_menu_event(|app, event| match event.id.as_ref() {
+            "workspaces" => {
+                let _ = workspaces::show(app);
+            }
+            "chat" => {
+                if let Some(w) = app.get_webview_window("chat") {
+                    let _ = w.show();
+                    let _ = w.set_focus();
+                }
+            }
             id if core::focus::handle_menu(app, id) => {}
             "settings" => {
                 if let Some(w) = app.get_webview_window("settings") {

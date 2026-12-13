@@ -1,4 +1,7 @@
-use crate::core::state::Store;
+use crate::{
+    core::state::{Integrations, Store},
+    workspaces,
+};
 use reqwest::{Client, Url};
 use serde_json::{json, Value};
 use std::{sync::Mutex, time::Duration};
@@ -146,7 +149,9 @@ pub async fn chat_key_saved(
     base: String,
 ) -> Result<bool, String> {
     settings_only(&window)?;
-    if provider == "ollama" {
+    if provider == "ollama"
+        || (cfg!(debug_assertions) && std::env::var_os("DESKBUDDY_SMOKE").is_some())
+    {
         return Ok(false);
     }
     let url = endpoint(&provider, &base)?;
@@ -248,6 +253,18 @@ async fn credential(provider: &str, url: &Url) -> Result<Option<String>, String>
     .await
     .map_err(|_| "Credential store unavailable")?
 }
+pub async fn workspace_key(cfg: &Integrations) -> Result<(), String> {
+    let choice = &cfg.llm;
+    check_pair(choice).map_err(|_| "key_required")?;
+    if !cfg.ai || choice.model.is_empty() || choice.provider == "ollama" {
+        return Err("key_required".into());
+    }
+    let url = endpoint(&choice.provider, &choice.base)?;
+    match credential(&choice.provider, &url).await {
+        Ok(Some(s)) if !s.is_empty() => Ok(()),
+        _ => Err("key_required".into()),
+    }
+}
 #[tauri::command]
 pub fn cancel_chat(window: WebviewWindow, state: State<'_, Active>) -> Result<(), String> {
     check(&window)?;
@@ -270,6 +287,8 @@ pub struct Request {
     model: String,
     base: String,
     text: String,
+    #[serde(default)]
+    allow_workspace: bool,
 }
 fn client(timeout: Duration) -> Result<Client, String> {
     Client::builder()
@@ -344,6 +363,18 @@ async fn stream_response(
     key: Option<String>,
     emit: impl Fn(&str) + Send,
 ) -> Result<(), String> {
+    stream_with_context(q, id, client, url, key, &[], emit).await
+}
+
+async fn stream_with_context(
+    q: &Request,
+    id: &str,
+    client: Client,
+    url: Url,
+    key: Option<String>,
+    items: &[workspaces::Workspace],
+    mut emit: impl FnMut(&str) + Send,
+) -> Result<(), String> {
     let anthropic = q.provider == "anthropic";
     let resource = if anthropic {
         "messages"
@@ -368,6 +399,7 @@ async fn stream_response(
     let system = format!(
         "You are {id}, a {style}. Answer briefly in the user's language. You cannot run commands."
     );
+    let system = system + &workspaces::instruction(items);
     let user = json!({"role":"user","content":q.text});
     let body = if anthropic {
         json!({"model":q.model,"max_tokens":2048,"system":system,"messages":[user],"stream":true})
@@ -496,12 +528,58 @@ pub async fn chat_models(
     )
     .await
 }
+async fn route_message<'a>(
+    q: &Request,
+    buddy: &str,
+    url: Url,
+    key: Option<String>,
+    items: &'a [workspaces::Workspace],
+    emit: impl Fn(&str) + Send + Sync,
+) -> Result<Option<&'a workspaces::Workspace>, String> {
+    // Keep only a possible control token until the stream terminates.
+    // A truncated stream, Markdown, or extra prose cannot run a workspace.
+    let mut buffered = String::new();
+    let mut passthrough = false;
+    stream_with_context(
+        q,
+        buddy,
+        client(Duration::from_secs(90))?,
+        url,
+        key,
+        items,
+        |chunk| {
+            if passthrough {
+                emit(chunk);
+                return;
+            }
+            buffered.push_str(chunk);
+            let start = buffered.trim_start();
+            if buffered.len() > 64
+                || (!"[[open:".starts_with(start) && !start.starts_with("[[open:"))
+            {
+                emit(&buffered);
+                buffered.clear();
+                passthrough = true;
+            }
+        },
+    )
+    .await?;
+
+    if let Some(w) = workspaces::selection(&buffered, items) {
+        return Ok(Some(w));
+    }
+    if !buffered.is_empty() {
+        emit(&buffered)
+    }
+    Ok(None)
+}
+
 #[tauri::command]
 pub async fn send_chat(
     window: WebviewWindow,
     request: Request,
     active: State<'_, Active>,
-) -> Result<(), String> {
+) -> Result<Option<workspaces::Report>, String> {
     check(&window)?;
     let q = &request;
     if q.text.trim().is_empty() || q.text.len() > 8192 || q.model.len() > 256 || q.base.len() > 512
@@ -533,15 +611,31 @@ pub async fn send_chat(
     *active.0.lock().unwrap() = Some((q.id, tx));
     let stream = async {
         let key = credential(&q.provider, &url).await?;
-        stream_response(
-            q,
-            &settings.buddy_id,
-            client(Duration::from_secs(90))?,
-            url,
-            key,
-            emit,
-        )
-        .await
+        let app = window.app_handle();
+        let items = if q.allow_workspace && key.is_some() {
+            workspaces::available(app)
+        } else {
+            vec![]
+        };
+        if items.is_empty() {
+            stream_response(
+                q,
+                &settings.buddy_id,
+                client(Duration::from_secs(90))?,
+                url,
+                key,
+                emit,
+            )
+            .await?;
+            return Ok(None);
+        }
+        if let Some(w) = route_message(q, &settings.buddy_id, url, key, &items, emit).await? {
+            if !workspaces::direct(&q.text, w) {
+                return Ok(Some(workspaces::offer(w)));
+            }
+            return workspaces::launch_id(app, w.id).await.map(Some);
+        }
+        Ok(None)
     };
     let result = tokio::select! {res=stream=>res,_=rx=>Err("Cancelled".into())};
     let mut guard = active.0.lock().unwrap();
@@ -716,6 +810,7 @@ mod loopback_tests {
     fn request() -> Request {
         Request {
             id: 1,
+            allow_workspace: false,
             provider: "ollama".into(),
             model: "test".into(),
             base: String::new(),
@@ -872,6 +967,76 @@ mod loopback_tests {
                 assert_eq!(*old.lock().unwrap(), "old")
             }
         }
+    }
+    #[tokio::test]
+    async fn workspace_intent_waits_for_a_complete_stream_without_exposing_targets() {
+        let items = [workspaces::Workspace {
+            id: 7,
+            name: "Build app".into(),
+            phrase: "Mình cần build app".into(),
+            auto_open: true,
+            targets: vec![
+                workspaces::Target::Codex {
+                    folder: Some("/private/project".into()),
+                },
+                workspaces::Target::Link {
+                    url: "https://example.test/private".into(),
+                },
+            ],
+        }];
+        let q = Request {
+            provider: "openai".into(),
+            allow_workspace: true,
+            text: "Mình cần build app".into(),
+            ..request()
+        };
+        for complete in [true, false] {
+            let mut body = String::new();
+            for fragment in ["[[o", "pen:", "1]]"] {
+                body += &format!(
+                    "data: {}\n\n",
+                    json!({"choices":[{"delta":{"content":fragment}}]})
+                );
+            }
+            if complete {
+                body += "data: [DONE]\n\n";
+            }
+            let (url, received, worker) = server(200, body.into_bytes(), Duration::ZERO, true);
+            let result = route_message(&q, "owl", url, Some("fixture".into()), &items, |_| {
+                panic!("Control token escaped to chat")
+            })
+            .await;
+            let payload = received.recv().unwrap().to_string();
+            worker.join().unwrap();
+            assert!(payload.contains("Build app"));
+            assert!(!payload.contains("/private"));
+            if complete {
+                let w = result.unwrap().unwrap();
+                assert_eq!(w.id, 7);
+                assert!(workspaces::direct(&q.text, w))
+            } else {
+                assert!(result.is_err())
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn workspace_requires_keyed_provider() {
+        let mut cfg = crate::core::state::SettingsV1::default().integrations;
+        assert!(workspace_key(&cfg).await.is_err());
+        cfg.ai = true;
+        cfg.llm = Selection {
+            provider: "ollama".into(),
+            model: "local".into(),
+            base: String::new(),
+        };
+        assert!(workspace_key(&cfg).await.is_err());
+        cfg.llm = Selection {
+            provider: "openai".into(),
+            model: "deepseek-flash".into(),
+            base: String::new(),
+        };
+        assert!(workspace_key(&cfg).await.is_err());
     }
     #[tokio::test]
     async fn actual_http_errors_and_truncated_stream() {

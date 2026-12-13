@@ -220,7 +220,10 @@ pub fn open_context_menu(window: WebviewWindow) -> Result<(), String> {
         .map_err(|e| e.to_string())?;
     let reset = MenuItem::with_id(app, "reset", "Reset position", true, None::<&str>)
         .map_err(|e| e.to_string())?;
-    let menu = Menu::with_items(app, &[&settings, &reset]).map_err(|e| e.to_string())?;
+    let workspaces = MenuItem::with_id(app, "workspaces", "Workspaces…", true, None::<&str>)
+        .map_err(|e| e.to_string())?;
+    let menu =
+        Menu::with_items(app, &[&workspaces, &settings, &reset]).map_err(|e| e.to_string())?;
     window.popup_menu(&menu).map_err(|e| e.to_string())
 }
 #[tauri::command]
