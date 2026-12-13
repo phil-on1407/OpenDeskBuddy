@@ -171,7 +171,7 @@ try {
   await bubble.close();
   const chat = await setup("chat", { width: 420, height: 560 });
   await chat.getByRole("button", { name: "Set up AI" }).click();
-  assert.equal(await chat.locator("input").count(), 0);
+  assert.equal(await chat.locator("textarea").count(), 0);
   assert.ok(
     await chat.evaluate(() =>
       window.qa.calls.some((c) => c.cmd === "open_ai_settings"),
@@ -308,7 +308,77 @@ try {
     }),
   );
   await chat.getByRole("button", { name: "Set up AI" }).waitFor();
-  assert.equal(await chat.locator("input").count(), 0);
+  assert.equal(await chat.locator("textarea").count(), 0);
+  await chat.evaluate(() =>
+    window.qa.push({
+      integrations: {
+        ...window.qa.get().settings.integrations,
+        ai: true,
+        llm: { provider: "deepseek", base: "", model: "deepseek-flash" },
+      },
+    }),
+  );
+  const editor = chat.getByRole("textbox", { name: "Message", exact: true });
+  await editor.focus();
+  const before = await chat.evaluate(
+    () => window.qa.calls.filter((c) => c.cmd === "send_chat").length,
+  );
+  const cdp = await chat.context().newCDPSession(chat);
+  const compose = async (text) =>
+    cdp.send("Input.imeSetComposition", {
+      text,
+      selectionStart: text.length,
+      selectionEnd: text.length,
+    });
+  await compose("hoc");
+  await compose("học");
+  await editor.dispatchEvent("keydown", {
+    key: "Enter",
+    code: "Enter",
+    isComposing: true,
+    keyCode: 229,
+  });
+  await chat.evaluate(() => window.qa.push({ sizeDip: 161 }));
+  assert.equal(await editor.inputValue(), "học");
+  await cdp.send("Input.insertText", { text: "học" });
+  await cdp.send("Input.insertText", { text: " " });
+  await compose("bai");
+  await compose("bài");
+  await cdp.send("Input.insertText", { text: "bài 10 " });
+  await compose("phut");
+  await compose("phút");
+  await cdp.send("Input.insertText", { text: "phút".normalize("NFD") });
+  await editor.dispatchEvent("keydown", {
+    key: "Enter",
+    code: "Enter",
+    keyCode: 229,
+  });
+  assert.equal((await editor.inputValue()).normalize("NFC"), "học bài 10 phút");
+  assert.equal(
+    await chat.evaluate(
+      () => window.qa.calls.filter((c) => c.cmd === "send_chat").length,
+    ),
+    before,
+  );
+  await shot(chat, "chat-vietnamese");
+  await editor.press("Enter");
+  await chat.waitForFunction(
+    (n) =>
+      window.qa.calls.filter((c) => c.cmd === "send_chat").length === n + 1,
+    before,
+  );
+  assert.equal(
+    await chat.evaluate(
+      () =>
+        window.qa.calls.filter((c) => c.cmd === "send_chat").at(-1).args.request
+          .text,
+    ),
+    "học bài 10 phút",
+  );
+  assert.equal(await editor.inputValue(), "");
+  console.log(
+    "PASS: Vietnamese IME composition, marked Enter, Unicode normalization and send",
+  );
   await chat.close();
   const buddy = await setup("buddy", { width: 192, height: 192 });
   await buddy.getByAltText("owl", { exact: true }).waitFor();

@@ -10,7 +10,7 @@
   font: 14px system-ui;
   gap: 9px;
 }
-.conversation :is(select, input, button) {
+.conversation :is(select, textarea, button) {
   font: inherit;
   color: inherit;
   background: white;
@@ -32,11 +32,23 @@
   justify-content: space-between;
   gap: 6px;
 }
-.conversation input {
+.conversation textarea {
   flex: 1;
+  box-sizing: border-box;
+  min-height: 40px;
+  max-height: 104px;
+  resize: none;
+  line-height: 20px;
 }
-.conversation > input {
-  flex: none;
+.conversation form {
+  align-items: flex-end;
+}
+.conversation form button {
+  min-height: 40px;
+}
+.conversation textarea:focus-visible {
+  outline: 2px solid #8a57e3;
+  outline-offset: 1px;
 }
 .chat-feed {
   flex: 1;

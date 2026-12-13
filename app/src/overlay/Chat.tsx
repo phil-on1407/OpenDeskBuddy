@@ -1,3 +1,4 @@
+import Composer from "./Composer";
 import { expectedProvider } from "../shared/providerMatch";
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
@@ -19,7 +20,7 @@ export default function Chat() {
     (p) => p.id === expectedProvider(provider, model),
   );
   const ready = enabled && !!company && !!model && !suggested;
-  const [question, setQuestion] = useState("");
+  const [revision, reset] = useState(0);
   const [attachment, attach] = useState("");
   const [notice, notify] = useState("");
   const [history, setHistory] = useState<Turn[]>([]);
@@ -54,7 +55,7 @@ export default function Chat() {
     setHistory([]);
     notify("");
     attach("");
-    setQuestion("");
+    reset((n) => n + 1);
   }, [enabled, provider, base, model]);
   useEffect(() => {
     if (feed.current) feed.current.scrollTop = feed.current.scrollHeight;
@@ -70,7 +71,6 @@ export default function Chat() {
     setHistory((h) => [...h.slice(-11), { question: text, answer: "" }]);
     setBusy(true);
     notify("");
-    setQuestion("");
     attach("");
     try {
       await invoke("send_chat", { request });
@@ -169,7 +169,6 @@ export default function Chat() {
             cancel();
             setHistory([]);
             attach("");
-            setQuestion("");
             notify("");
           }}
         >
@@ -216,29 +215,15 @@ export default function Chat() {
         </div>
       )}
       {attachment && <button onClick={() => attach("")}>{attachment} ×</button>}
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          void send(question + (attachment ? "\n" + attachment : ""));
-        }}
-      >
-        <input
-          maxLength={3000}
-          value={question}
-          aria-label="Message"
-          placeholder={t("Write a message…", "Nhập tin nhắn…")}
-          onChange={(e) => setQuestion(e.target.value)}
-        />
-        {busy ? (
-          <button type="button" onClick={cancel}>
-            {t("Stop", "Dừng")}
-          </button>
-        ) : (
-          <button className="send" disabled={!question.trim()}>
-            {t("Send", "Gửi")}
-          </button>
-        )}
-      </form>
+      <Composer
+        key={revision}
+        vi={vi}
+        busy={busy}
+        cancel={cancel}
+        submit={(text) =>
+          void send(text + (attachment ? "\n" + attachment : ""))
+        }
+      />
       <footer>
         <button
           onClick={() =>
