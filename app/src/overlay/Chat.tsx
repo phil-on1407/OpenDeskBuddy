@@ -1,4 +1,11 @@
 import Composer from "./Composer";
+import {
+  useWorkspaces,
+  type LaunchReport,
+  reportText,
+  workspaceError,
+  targetName,
+} from "../shared/workspaces";
 import { expectedProvider } from "../shared/providerMatch";
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
@@ -7,7 +14,7 @@ import { useSnapshot } from "../shared/useSnapshot";
 import "./chat.css";
 import providers from "../shared/providers.json";
 import ChatMarkdown from "./ChatMarkdown";
-type Turn = { question: string; answer: string };
+type Turn = { question: string; answer: string; workspace?: LaunchReport };
 export default function Chat() {
   const { snapshot } = useSnapshot();
   const vi = snapshot?.settings.language === "vi";
@@ -20,7 +27,13 @@ export default function Chat() {
     (p) => p.id === expectedProvider(provider, model),
   );
   const ready = enabled && !!company && !!model && !suggested;
-  const [revision, reset] = useState(0);
+  const { items: spaces } = useWorkspaces();
+  const canRoute = ready && provider !== "ollama" && spaces.length > 0;
+  const manage = () =>
+    void invoke("open_workspaces").catch((e) => notify(String(e)));
+  const [draft, resetDraft] = useState({ revision: 0, initial: "" });
+  const replaceDraft = (initial: string) =>
+    resetDraft((d) => ({ revision: d.revision + 1, initial }));
   const [attachment, attach] = useState("");
   const [notice, notify] = useState("");
   const [history, setHistory] = useState<Turn[]>([]);
@@ -55,28 +68,70 @@ export default function Chat() {
     setHistory([]);
     notify("");
     attach("");
-    reset((n) => n + 1);
+    replaceDraft("");
   }, [enabled, provider, base, model]);
   useEffect(() => {
-    if (feed.current) feed.current.scrollTop = feed.current.scrollHeight;
+    if (feed.current)
+      feed.current.scrollTop = history.length ? feed.current.scrollHeight : 0;
   }, [history]);
   const cancel = () => {
     id.current++;
     void invoke("cancel_chat").catch((e) => notify(String(e)));
     setBusy(false);
   };
-  const send = async (text: string) => {
+  const confirmSpace = async (index: number, workspaceId: number) => {
+    if (busy) return;
+    setBusy(true);
+    notify("");
+    const token = ++id.current;
+    try {
+      const report = await invoke<LaunchReport>("workspace_launch", {
+        id: workspaceId,
+      });
+      if (id.current === token)
+        setHistory((h) =>
+          h.map((turn, i) =>
+            i === index ? { ...turn, workspace: report } : turn,
+          ),
+        );
+    } catch (e) {
+      notify(workspaceError(String(e), vi));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const send = async (text: string, retry = false) => {
     if (!text.trim() || busy || !ready) return;
-    const request = { id: ++id.current, provider, base, model, text };
+    const request = {
+      id: ++id.current,
+      provider,
+      base,
+      model,
+      text,
+      allowWorkspace: canRoute && !retry && !attachment,
+    };
     setHistory((h) => [...h.slice(-11), { question: text, answer: "" }]);
     setBusy(true);
     notify("");
     attach("");
     try {
-      await invoke("send_chat", { request });
+      const workspace = await invoke<LaunchReport | null>("send_chat", {
+        request,
+      });
+      if (request.id === id.current && workspace) {
+        setHistory((h) =>
+          h.map((turn, i) =>
+            i === h.length - 1 ? { ...turn, workspace } : turn,
+          ),
+        );
+      }
     } catch (e) {
       if (request.id === id.current) {
         const message = String(e);
+        if (message.startsWith("workspace_") || message === "key_required") {
+          notify(workspaceError(message, vi));
+          return;
+        }
         notify(
           message === "API key required"
             ? t(
@@ -188,19 +243,100 @@ export default function Chat() {
         <span>{t("Change", "Thay đổi")} ›</span>
       </button>
       <small className="chat-destination">{company.url || base}</small>
+      <section className="chat-spaces">
+        <div>
+          <strong>Workspace</strong>
+          <button type="button" onClick={manage}>
+            {spaces.length
+              ? t("Manage", "Quản lý")
+              : t("+ Create workspace", "+ Tạo workspace")}
+          </button>
+        </div>
+        {canRoute && (
+          <div className="chat-shortcuts">
+            {spaces.map((w) => (
+              <button
+                key={w.id}
+                type="button"
+                disabled={busy || !!attachment}
+                onClick={() => replaceDraft(w.phrase)}
+              >
+                ↗ {w.name}
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
       <div ref={feed} className="chat-feed" aria-live="polite">
         {!history.length && (
-          <p>
-            {t(
-              "Only the message you send and any attached summary go to the selected provider.",
-              "Chỉ gửi tin nhắn hiện tại và tóm tắt bạn đính kèm tới nhà cung cấp đã chọn.",
-            )}
-          </p>
+          <div className="chat-welcome">
+            <img
+              alt=""
+              src={
+                snapshot.settings.buddyId.includes(".")
+                  ? "/owl.svg"
+                  : "/buddies/" + snapshot.settings.buddyId + "/thumbnail.png"
+              }
+            />
+            <strong>
+              {canRoute
+                ? t("Ready to get started?", "Sẵn sàng vào việc chưa?")
+                : t("What are you working on?", "Hôm nay bạn làm gì?")}
+            </strong>
+            <p>
+              {canRoute
+                ? t(
+                    `Try “${spaces[0].phrase}” or choose a workspace above and send.`,
+                    `Thử nhắn “${spaces[0].phrase}” hoặc chọn một workspace bên trên rồi gửi.`,
+                  )
+                : t(
+                    "Save a workspace to open your apps and links with one message. Requires an API key.",
+                    "Tạo workspace để mở nhóm ứng dụng và liên kết bằng một tin nhắn. Cần có API key.",
+                  )}
+            </p>
+            <small>
+              {canRoute
+                ? t(
+                    "Your provider receives workspace names and phrases, not the saved paths or links.",
+                    "AI nhận tên và câu gọi. Đường dẫn và link đã lưu được giữ trên máy.",
+                  )
+                : t(
+                    "Only your message and any attached summary are sent.",
+                    "Chỉ gửi tin nhắn và tóm tắt bạn đính kèm.",
+                  )}
+            </small>
+          </div>
         )}
         {history.map((turn, i) => (
           <article key={i}>
             <p>{turn.question}</p>
-            {turn.answer ? (
+            {turn.workspace ? (
+              <div className="chat-launch">
+                <strong>{turn.workspace.name}</strong>
+                {turn.workspace.confirm ? (
+                  <>
+                    <p>{t("Open this workspace?", "Mở workspace này?")}</p>
+                    <small>
+                      {spaces
+                        .find((w) => w.id === turn.workspace?.id)
+                        ?.targets.map(targetName)
+                        .join(" · ")}
+                    </small>
+                    <button
+                      className="send"
+                      disabled={
+                        busy || !spaces.some((w) => w.id === turn.workspace?.id)
+                      }
+                      onClick={() => void confirmSpace(i, turn.workspace!.id)}
+                    >
+                      {t("Open workspace", "Mở workspace")}
+                    </button>
+                  </>
+                ) : (
+                  <p>{reportText(turn.workspace, vi)}</p>
+                )}
+              </div>
+            ) : turn.answer ? (
               <ChatMarkdown text={turn.answer} />
             ) : busy && i === history.length - 1 ? (
               <p aria-live="polite">…</p>
@@ -216,7 +352,8 @@ export default function Chat() {
       )}
       {attachment && <button onClick={() => attach("")}>{attachment} ×</button>}
       <Composer
-        key={revision}
+        key={draft.revision}
+        initial={draft.initial}
         vi={vi}
         busy={busy}
         cancel={cancel}
@@ -237,8 +374,8 @@ export default function Chat() {
           {t("Attach test summary", "Đính kèm kết quả")}
         </button>
         <button
-          disabled={busy || !history.length}
-          onClick={() => void send(history[history.length - 1].question)}
+          disabled={busy || !history.length || !!history.at(-1)?.workspace}
+          onClick={() => void send(history[history.length - 1].question, true)}
         >
           {t("Retry", "Thử lại")}
         </button>

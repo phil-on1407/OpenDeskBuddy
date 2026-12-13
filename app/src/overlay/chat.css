@@ -142,3 +142,73 @@
 .chat-error button {
   flex-shrink: 0;
 }
+.chat-spaces {
+  background: linear-gradient(115deg, #e7d8ff, #fff2e2);
+  border: 1px solid #e9dcff;
+  border-radius: 15px;
+  padding: 9px 12px;
+}
+.chat-spaces > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+}
+.chat-spaces button {
+  font-size: 12px;
+  color: #602aa5;
+  padding: 6px 9px;
+}
+.chat-spaces > div:first-child button {
+  border: 0;
+  background: transparent;
+  font-weight: 600;
+}
+.chat-spaces .chat-shortcuts {
+  overflow: auto;
+  justify-content: flex-start;
+  padding: 4px 0;
+}
+.chat-shortcuts button {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.chat-welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 6px 10px 14px;
+  line-height: 1.45;
+}
+.chat-welcome img {
+  width: 88px;
+  height: 88px;
+}
+.chat-welcome p,
+.chat-launch p {
+  padding: 0;
+  background: transparent;
+  margin: 5px 0;
+}
+.chat-welcome small {
+  color: #706282;
+  margin-top: 6px;
+}
+.chat-launch {
+  padding: 14px;
+  border-radius: 14px;
+  background: #ede5ff;
+  overflow-wrap: anywhere;
+}
+.chat-launch small {
+  display: block;
+  margin: 6px 0;
+}
+.conversation:not(.setup) {
+  gap: 7px;
+}
+.conversation:not(.setup) footer button {
+  font-size: 12px;
+  padding: 7px;
+}

@@ -24,8 +24,8 @@ export default function Overlay() {
     void invoke("show_bubble", {
       text:
         saved.settings.language === "vi"
-          ? "Kéo mình để di chuyển. Nhấp chuột phải để mở cài đặt."
-          : "Drag me to move. Right-click for settings.",
+          ? "Nhấp đúp để chat. Nhấp chuột phải để tạo workspace."
+          : "Double-click to chat. Right-click to set up a workspace.",
     })
       .then(() => updateSettings(saved.revision, { onboarded: true }))
       .catch(console.error);
